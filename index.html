@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html>
+<body>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Extrapolation + Lerp Smooth Movement</title>
+  <style>
+    body { background: #1a1a1a; color: white; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+    canvas { border: 2px solid #444; background: #111; border-radius: 8px; }
+    p { margin-top: 10px; color: #aaa; text-align: center; line-height: 1.5; }
+  </style>
+</head>
+<body>
+
+  <canvas id="mapCanvas" width="800" height="400"></canvas>
+  <p>
+    🟢 <strong>Green Dot:</strong> True Raw Data (Updates instantly every 1 sec, stuttery)<br>
+    🔴 <strong>Red Dot:</strong> Visual Dot (Extrapolation + Lerp, smooth and real-time)
+  </p>
+
+<script>
+const canvas = document.getElementById('mapCanvas');
+const ctx = canvas.getContext('2d');
+
+// --- 1. SIMULATED LIVE DATA TRACKING STATE ---
+let rawData = { x: 50, y: 200 };      // The actual server/GPS data coordinates
+let lastData = { x: 50, y: 200 };     // Previous data point to calculate speed
+let velocity = { x: 0, y: 0 };        // Speed vector (pixels per millisecond)
+let lastDataTime = performance.now(); // Timestamp of the last received data package
+
+// --- 2. VISUAL RENDERING STATE ---
+let visualPos = { x: 50, y: 200 };    // The smoothed red dot coordinates
+const LERP_FACTOR = 0.1;              // Controls how aggressively it snaps to prediction
+
+// --- SIMULATOR: Spawns a new jumpy data point every 1000ms (1 second) ---
+setInterval(() => {
+  lastData.x = rawData.x;
+  lastData.y = rawData.y;
+
+  // Move target forward across the screen with a bit of random vertical weave
+  rawData.x += 100;
+  rawData.y = 200 + (Math.random() * 120 - 60);
+
+  // Wrap around canvas edges
+  if (rawData.x > canvas.width) {
+    rawData.x = 50;
+    lastData.x = 50;
+    visualPos.x = 50;
+  }
+
+  const now = performance.now();
+  const timeDelta = now - lastDataTime;
+  lastDataTime = now;
+
+  // Calculate Velocity: Distance traveled divided by time taken
+  velocity.x = (rawData.x - lastData.x) / timeDelta;
+  velocity.y = (rawData.y - lastData.y) / timeDelta;
+
+}, 1000);
+
+// --- 3. THE ANIMATION LOOP (Runs ~60 to 120 times per second) ---
+function loop(currentTime) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // A. EXTRAPOLATION (Predict current live reality)
+  // How long has it been since the server sent the last update?
+  const timeSinceLastData = currentTime - lastDataTime; 
+  
+  // Predict where it should be right now using: Position = Last + (Velocity * Time)
+  const predictedX = rawData.x + (velocity.x * timeSinceLastData);
+  const predictedY = rawData.y + (velocity.y * timeSinceLastData);
+
+  // B. LERP (Smooth out prediction errors and visual snapping)
+  visualPos.x += (predictedX - visualPos.x) * LERP_FACTOR;
+  visualPos.y += (predictedY - visualPos.y) * LERP_FACTOR;
+
+  // C. DRAW THE RAW JUMPY DATA (Green Dot)
+  ctx.beginPath();
+  ctx.arc(rawData.x, rawData.y, 8, 0, Math.PI * 2);
+  ctx.fillStyle = '#00ff88';
+  ctx.fill();
+
+  // D. DRAW THE SMOOTH PREDICTED DATA (Red Dot)
+  ctx.beginPath();
+  ctx.arc(visualPos.x, visualPos.y, 12, 0, Math.PI * 2);
+  ctx.fillStyle = '#ff3366';
+  ctx.fill();
+
+  requestAnimationFrame(loop);
+}
+
+// Start the loop
+requestAnimationFrame(loop);
+</script>
+
+</body>
+</html>
+
+
+</body>
+</html>
+
